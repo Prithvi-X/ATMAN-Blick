@@ -50,6 +50,7 @@ ATMAN-Blick is engineered around **Sarvam AI's full stack**, where each model pe
   │ Calm Indic   │   │  Snapshot & Cognitive Pattern Card   │
   │ voice reply  │   └──────────────────────────────────────┘
   └──────────────┘
+```
 Sarvam AI Stack & Build Status
 Cognitive Function	Sarvam Product	Model / Endpoint	Status
 Socratic Mirror Engine	Sarvam 105B + Token Factory	sarvam-105b-conversations (POST /v2/chat/completions)	Live (Day 1)
