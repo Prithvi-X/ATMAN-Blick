@@ -1,0 +1,230 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: var(--font-manrope), "Noto Sans Devanagari", "Nirmala UI", ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-instrument-serif), "Noto Serif Devanagari", "Nirmala UI", Georgia, serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-ink: #080807;
+  --color-panel: #0c0c0a;
+  --color-paper: #f2ede2;
+  --color-muted: #9b9588;
+  --color-faint: #625e55;
+  --color-saffron: #e9a15a;
+  --color-sage: #9db7a1;
+  --color-line: rgba(242, 237, 226, 0.1);
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  html {
+    background-color: var(--color-ink);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    min-height: 100vh;
+    background-color: var(--color-ink);
+    color: var(--color-paper);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background: rgba(233, 161, 90, 0.32);
+    color: #fffaf2;
+  }
+
+  button,
+  a,
+  textarea {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  textarea {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(242, 237, 226, 0.16) transparent;
+  }
+
+  textarea::placeholder {
+    opacity: 1;
+  }
+}
+
+@layer components {
+  .page-grid {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background-image:
+      linear-gradient(to right, rgba(242, 237, 226, 0.035) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(242, 237, 226, 0.035) 1px, transparent 1px);
+    background-size: 88px 88px;
+    -webkit-mask-image: radial-gradient(ellipse 85% 65% at 50% 0%, #000 15%, transparent 78%);
+    mask-image: radial-gradient(ellipse 85% 65% at 50% 0%, #000 15%, transparent 78%);
+  }
+
+  .ambient-glow {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 55% 45% at 82% -8%, rgba(233, 161, 90, 0.13), transparent 65%),
+      radial-gradient(ellipse 45% 40% at 8% 100%, rgba(157, 183, 161, 0.06), transparent 70%);
+  }
+
+  .console-shell {
+    position: relative;
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.025), transparent 28%),
+      rgba(12, 12, 10, 0.92);
+    box-shadow:
+      0 40px 120px -40px rgba(0, 0, 0, 0.95),
+      inset 0 0 0 1px rgba(242, 237, 226, 0.02);
+  }
+
+  .console-shell::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    z-index: 20;
+    height: 1px;
+    pointer-events: none;
+    background: linear-gradient(90deg, transparent, rgba(233, 161, 90, 0.65), transparent);
+  }
+
+  .mirror-surface {
+    background:
+      radial-gradient(ellipse 80% 70% at 100% 0%, rgba(233, 161, 90, 0.075), transparent 65%),
+      #0a0a08;
+  }
+
+  .status-dot {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    flex: none;
+    border-radius: 9999px;
+    background: var(--color-faint);
+    box-shadow: 0 0 0 3px rgba(98, 94, 85, 0.12);
+  }
+
+  .status-dot--live {
+    background: var(--color-saffron);
+    box-shadow: 0 0 0 3px rgba(233, 161, 90, 0.14);
+    animation: pulse-dot 1.4s ease-in-out infinite;
+  }
+
+  .status-dot--done {
+    background: var(--color-sage);
+    box-shadow: 0 0 0 3px rgba(157, 183, 161, 0.14);
+  }
+
+  .status-dot--error {
+    background: #d98b7a;
+    box-shadow: 0 0 0 3px rgba(217, 139, 122, 0.14);
+  }
+
+  .animate-fade-up {
+    animation: fade-up 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+
+  .animate-shimmer {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .animate-shimmer::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgba(242, 237, 226, 0.14), transparent);
+    animation: shimmer 1.8s ease-in-out infinite;
+  }
+
+  .animate-breathe {
+    animation: breathe 2.4s ease-in-out infinite;
+  }
+
+  .animate-spin-slow {
+    animation: spin-slow 9s linear infinite;
+  }
+}
+
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  pointer-events: none;
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.9'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    transform: scale(0.86);
+    opacity: 0.35;
+  }
+  50% {
+    transform: scale(1.12);
+    opacity: 0.85;
+  }
+}
+
+@keyframes pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@keyframes spin-slow {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
