@@ -25,24 +25,31 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://withatman.in"),
-  title: "ATMAN-Blick — A cognitive mirror",
+  title: "ATMAN-Blick — Daily cognitive companion",
   description:
-    "A lightweight, dark-mode cognitive mirror. Dump the noise; ATMAN hands back one sharp question. English, हिंदी, or Hinglish.",
+    "A local-first daily cognitive mirror. Dump the noise; ATMAN senses the layer, remembers the pattern, and hands back one grounded question. 10 Indian languages + English/Hinglish.",
   applicationName: "ATMAN-Blick",
-  keywords: ["ATMAN", "cognitive mirror", "brain dump", "Sarvam AI", "withatman.in"],
+  keywords: [
+    "ATMAN",
+    "cognitive mirror",
+    "brain dump",
+    "Brain Atlas",
+    "Sarvam AI",
+    "withatman.in",
+  ],
   openGraph: {
-    title: "ATMAN-Blick — A cognitive mirror",
+    title: "ATMAN-Blick — Daily cognitive companion",
     description:
-      "Not a chatbot. A quiet surface that hands your own thoughts back to you — sharpened into one question worth sitting with.",
+      "Dump the day. ATMAN senses the layer, remembers the pattern, and hands back one grounded question — not a lecture, not a to-do list.",
     url: "https://withatman.in",
     siteName: "ATMAN",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: "ATMAN-Blick — A cognitive mirror",
+    title: "ATMAN-Blick — Daily cognitive companion",
     description:
-      "Dump the noise. ATMAN hands back one sharp question. English, हिंदी, or Hinglish.",
+      "A local-first cognitive mirror. 10 Indian languages + English/Hinglish. One grounded question.",
   },
 };
 

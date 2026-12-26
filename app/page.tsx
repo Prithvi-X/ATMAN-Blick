@@ -4,18 +4,18 @@ import { MirrorConsole } from "@/components/MirrorConsole";
 const NOTES = [
   {
     index: "01",
-    title: "No account. No archive.",
-    body: "Nothing you type is stored. Refresh the page and it forgets you were here.",
+    title: "No account. Local vault.",
+    body: "Your dumps, Atlas, and Today's Shape live only in this browser's localStorage. No server database, no login.",
   },
   {
     index: "02",
     title: "A question, not an answer.",
-    body: "ATMAN doesn't coach, console, or diagnose. It reflects the pattern back and lets you do the seeing.",
+    body: "ATMAN reflects the pattern back and ends with one sharp question. No lectures, no horoscope advice.",
   },
   {
     index: "03",
-    title: "Your language, your register.",
-    body: "English, हिंदी, or Hinglish. The mirror replies in the language you think in, not the one it finds convenient.",
+    title: "Ten languages, one mirror.",
+    body: "English, Hinglish, Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi, and Odia.",
   },
 ];
 
@@ -44,7 +44,7 @@ export default function Home() {
 
         <div className="flex items-center gap-4 sm:gap-6">
           <span className="hidden font-mono text-[10px] uppercase tracking-[0.2em] text-faint lg:inline">
-            Demo 001 · Zero login
+            Demo 002 · Local-first
           </span>
           <a
             href="https://withatman.in"
@@ -76,7 +76,7 @@ export default function Home() {
           <div className="lg:col-span-8">
             <p className="mb-5 flex items-center gap-3 font-mono text-[10px] uppercase tracking-[0.24em] text-saffron">
               <span className="h-px w-7 bg-saffron/60" />
-              Cognitive mirror / Demo 001
+              Daily cognitive companion / Demo 002
             </p>
             <h1 className="font-display text-[clamp(2.75rem,10.5vw,4.6rem)] leading-[0.9] tracking-[-0.03em] text-paper md:text-[clamp(4.2rem,7.4vw,6.8rem)]">
               A mirror for the
@@ -90,9 +90,8 @@ export default function Home() {
               Blick, n. — a glance inward.
             </p>
             <p className="max-w-md text-[15px] leading-[1.75] text-muted">
-              Not a chatbot. Not a therapist. A quiet surface that hands your own thoughts
-              back to you — sharpened into{" "}
-              <span className="text-paper">one question worth sitting with.</span>
+              Dump the day. ATMAN senses the layer, remembers the pattern, and hands back one
+              grounded question — <span className="text-paper">not a lecture, not a to-do list.</span>
             </p>
             <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[10px] uppercase tracking-[0.2em] text-faint">
               <span>English</span>
@@ -100,6 +99,8 @@ export default function Home() {
               <span>हिंदी</span>
               <span className="h-1 w-1 rounded-full bg-paper/20" />
               <span>Hinglish</span>
+              <span className="h-1 w-1 rounded-full bg-paper/20" />
+              <span>+9 languages</span>
             </div>
           </div>
         </section>
@@ -137,7 +138,7 @@ export default function Home() {
           ATMAN-Blick <span className="mx-2 text-paper/20">/</span> A glance inward
         </span>
         <span className="normal-case tracking-[0.08em]">
-          Powered by Sarvam Token Factory V2 · Built for{" "}
+          Powered by Sarvam Prism · EmbeddingGemma 2 · Sarvam 105B · Built for{" "}
           <a
             href="https://withatman.in"
             target="_blank"
