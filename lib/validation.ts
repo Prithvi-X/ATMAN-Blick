@@ -1,4 +1,13 @@
-import type { MirrorMode, ShapeItem, TodayShape } from "./types";
+import { isLanguageCode } from "./languages";
+import type {
+  ActionProposal,
+  ActiveGoalContext,
+  DraftChannel,
+  GoalStep,
+  MirrorMode,
+  ShapeItem,
+  TodayShape,
+} from "./types";
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
@@ -181,4 +190,170 @@ export function groundShape(shape: TodayShape, dumps: string[]): TodayShape {
     easyWin: groundItem(shape.easyWin, dumps),
     dropToday: groundItem(shape.dropToday, dumps),
   };
+}
+
+function isDraftChannel(value: unknown): value is DraftChannel {
+  return value === "message" || value === "email" || value === "pitch" || value === "other";
+}
+
+function readText(value: unknown, maxLength: number): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > maxLength) return null;
+  return trimmed;
+}
+
+export function parseActionProposal(value: unknown, id: string): ActionProposal | null {
+  if (!isRecord(value)) return null;
+
+  const kind = value.kind;
+  const title = readText(value.title, 180);
+  const reason = readText(value.reason, 320);
+  const groundedIn =
+    typeof value.groundedIn === "string" ? value.groundedIn.trim().slice(0, 240) : "";
+
+  if (!title || !reason) return null;
+  if (kind !== "draft" && kind !== "sprint" && kind !== "goal" && kind !== "idea") {
+    return null;
+  }
+
+  const payload = value.payload;
+  if (!isRecord(payload)) return null;
+
+  if (kind === "draft") {
+    const recipient = readText(payload.recipient, 120);
+    const intent = readText(payload.intent, 300);
+    const tone = readText(payload.tone, 120);
+    if (
+      !recipient ||
+      !intent ||
+      !tone ||
+      !isDraftChannel(payload.channel) ||
+      !isLanguageCode(payload.language)
+    ) {
+      return null;
+    }
+
+    return {
+      id,
+      kind,
+      title,
+      reason,
+      groundedIn,
+      payload: {
+        recipient,
+        channel: payload.channel,
+        intent,
+        tone,
+        language: payload.language,
+      },
+    };
+  }
+
+  if (kind === "sprint") {
+    const step = readText(payload.step, 200);
+    const durationMinutes = payload.durationMinutes;
+    if (
+      !step ||
+      typeof durationMinutes !== "number" ||
+      ![5, 15, 25].includes(durationMinutes)
+    ) {
+      return null;
+    }
+
+    return {
+      id,
+      kind,
+      title,
+      reason,
+      groundedIn,
+      payload: {
+        step,
+        durationMinutes,
+        options: [5, 15, 25],
+      },
+    };
+  }
+
+  if (kind === "goal") {
+    const goalTitle = readText(payload.goalTitle, 160);
+    if (
+      !goalTitle ||
+      !Array.isArray(payload.steps) ||
+      payload.steps.length !== 3 ||
+      !payload.steps.every((step) => typeof step === "string" && step.trim().length > 0)
+    ) {
+      return null;
+    }
+
+    return {
+      id,
+      kind,
+      title,
+      reason,
+      groundedIn,
+      payload: {
+        goalTitle,
+        steps: payload.steps.map((step) => (step as string).trim().slice(0, 200)),
+      },
+    };
+  }
+
+  const ideaTitle = readText(payload.ideaTitle, 160);
+  const note = readText(payload.note, 400);
+  if (!ideaTitle || !note) return null;
+
+  return {
+    id,
+    kind: "idea",
+    title,
+    reason,
+    groundedIn,
+    payload: { ideaTitle, note },
+  };
+}
+
+export function parseGoals(value: unknown): ActiveGoalContext[] {
+  if (!Array.isArray(value)) return [];
+
+  const goals: ActiveGoalContext[] = [];
+
+  for (const item of value.slice(0, 3)) {
+    if (
+      !isRecord(item) ||
+      typeof item.id !== "string" ||
+      typeof item.title !== "string" ||
+      typeof item.createdAt !== "string" ||
+      !Array.isArray(item.steps)
+    ) {
+      continue;
+    }
+
+    const steps: GoalStep[] = [];
+    for (const rawStep of item.steps.slice(0, 6)) {
+      if (
+        isRecord(rawStep) &&
+        typeof rawStep.id === "string" &&
+        typeof rawStep.text === "string" &&
+        typeof rawStep.done === "boolean"
+      ) {
+        steps.push({
+          id: rawStep.id,
+          text: rawStep.text.slice(0, 200),
+          done: rawStep.done,
+        });
+      }
+    }
+
+    if (steps.length === 0) continue;
+
+    goals.push({
+      id: item.id,
+      title: item.title.slice(0, 160),
+      steps,
+      createdAt: item.createdAt,
+    });
+  }
+
+  return goals;
 }

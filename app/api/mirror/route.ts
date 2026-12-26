@@ -10,17 +10,28 @@ import {
   upstreamMessage,
 } from "@/lib/sarvam";
 import type {
+  ActionProposal,
+  ActiveGoalContext,
   MemoryEcho,
   MirrorMode,
   MirrorPrismContext,
   RecentTurn,
 } from "@/lib/types";
-import { isFiniteNumber, isRecord } from "@/lib/validation";
+import {
+  closestExcerpt,
+  isFiniteNumber,
+  isGrounded,
+  isRecord,
+  parseActionProposal,
+  parseGoals,
+} from "@/lib/validation";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
 
 const MODEL = "sarvam-105b-conversations";
+const FALLBACK_REPLY =
+  "I'm here. What's the one thing that feels most unfinished right now?";
 
 type SarvamChatResponse = {
   choices?: Array<{
@@ -81,6 +92,49 @@ function cleanMirrorReply(raw: string, mode: MirrorMode): string {
   }
 
   return text.slice(0, 700);
+}
+
+function stripCodeFence(raw: string): string {
+  return raw
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/i, "")
+    .trim();
+}
+
+function extractReplyFromBrokenJson(raw: string): string {
+  const match = raw.match(/"reply"\s*:\s*"((?:\\.|[^"\\])*)"/);
+  if (match) {
+    try {
+      return JSON.parse(`"${match[1]}"`) as string;
+    } catch {
+      return match[1];
+    }
+  }
+
+  const withoutJson = raw
+    .replace(/^\s*\{[\s\S]*?"reply"\s*:\s*/i, "")
+    .replace(/["{}]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!withoutJson || withoutJson.startsWith(":")) return "";
+  return withoutJson;
+}
+
+function parseMirrorPayload(raw: string): { reply: string; action: unknown } {
+  const cleaned = stripCodeFence(raw);
+
+  try {
+    const parsed = JSON.parse(cleaned) as unknown;
+    if (isRecord(parsed) && typeof parsed.reply === "string") {
+      return { reply: parsed.reply, action: parsed.action ?? null };
+    }
+  } catch {
+    // Fall through to text extraction.
+  }
+
+  const extracted = extractReplyFromBrokenJson(cleaned);
+  return { reply: extracted, action: null };
 }
 
 function parsePrismContext(value: unknown): MirrorPrismContext | null {
@@ -152,6 +206,32 @@ function parseRecentTurns(value: unknown): RecentTurn[] {
   return turns;
 }
 
+function groundAction(
+  action: ActionProposal,
+  thought: string,
+  goals: ActiveGoalContext[],
+): ActionProposal {
+  const dumps = [
+    thought,
+    ...goals.flatMap((goal) => [goal.title, ...goal.steps.map((step) => step.text)]),
+  ];
+
+  if (action.groundedIn && isGrounded(action.groundedIn, dumps)) {
+    return action;
+  }
+
+  const fallback = closestExcerpt(
+    action.groundedIn || action.reason,
+    dumps,
+    `${action.title} ${action.reason}`,
+  );
+
+  return {
+    ...action,
+    groundedIn: fallback || thought.slice(0, 160),
+  };
+}
+
 export async function POST(request: Request) {
   let rawBody: unknown;
 
@@ -181,6 +261,7 @@ export async function POST(request: Request) {
   const prism = parsePrismContext(rawBody.prism);
   const memories = parseMemories(rawBody.memories);
   const recentTurns = parseRecentTurns(rawBody.recentTurns);
+  const goals = parseGoals(rawBody.goals);
   const mode: MirrorMode = prism && !prism.needsClarification ? "mirror" : "clarify";
 
   const apiKey = getSarvamApiKey();
@@ -197,18 +278,20 @@ export async function POST(request: Request) {
     prism,
     memories,
     recentTurns,
+    goals,
   });
 
   const result = await sarvamJson<SarvamChatResponse>(
     "/v2/chat/completions",
     {
       model: MODEL,
-      max_tokens: 300,
+      max_tokens: 550,
       temperature: 0.6,
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: thought },
       ],
+      response_format: { type: "json_object" },
     },
     { apiKey, timeoutMs: 30_000, retries: 1 },
   );
@@ -228,16 +311,16 @@ export async function POST(request: Request) {
   }
 
   const raw = result.data.choices?.[0]?.message?.content ?? "";
-  const reply = cleanMirrorReply(raw, mode);
+  const payload = parseMirrorPayload(raw);
+  const reply = cleanMirrorReply(payload.reply, mode) || FALLBACK_REPLY;
 
-  if (!reply) {
-    console.error("[mirror] Empty completion from Sarvam");
-    return jsonError(
-      "The mirror came back blank. Try rephrasing the thought.",
-      502,
-      "empty_completion",
-    );
+  let action: ActionProposal | null = null;
+  if (mode === "mirror" && payload.action) {
+    const parsedAction = parseActionProposal(payload.action, crypto.randomUUID());
+    if (parsedAction) {
+      action = groundAction(parsedAction, thought, goals);
+    }
   }
 
-  return NextResponse.json({ reply, mode, model: MODEL });
+  return NextResponse.json({ reply, mode, action, model: MODEL });
 }

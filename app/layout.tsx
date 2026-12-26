@@ -27,7 +27,7 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://withatman.in"),
   title: "ATMAN-Blick — Daily cognitive companion",
   description:
-    "A local-first daily cognitive mirror. Dump the noise; ATMAN senses the layer, remembers the pattern, and hands back one grounded question. 10 Indian languages + English/Hinglish.",
+    "A local-first daily cognitive mirror with an execution engine. Dump the noise; ATMAN senses the layer, remembers the pattern, and turns reflection into approved drafts, focus sprints, goals, and ideas. 10 Indian languages + English/Hinglish.",
   applicationName: "ATMAN-Blick",
   keywords: [
     "ATMAN",

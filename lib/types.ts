@@ -27,6 +27,130 @@ export type LanguageCode =
 
 export type MirrorMode = "mirror" | "clarify";
 
+export type ActionKind = "draft" | "sprint" | "goal" | "idea";
+
+export type DraftChannel = "message" | "email" | "pitch" | "other";
+
+export type DraftActionPayload = {
+  recipient: string;
+  channel: DraftChannel;
+  intent: string;
+  tone: string;
+  language: LanguageCode;
+};
+
+export type SprintActionPayload = {
+  step: string;
+  durationMinutes: number;
+  options: number[];
+};
+
+export type GoalActionPayload = {
+  goalTitle: string;
+  steps: string[];
+};
+
+export type IdeaActionPayload = {
+  ideaTitle: string;
+  note: string;
+};
+
+export type ActionProposal =
+  | {
+      id: string;
+      kind: "draft";
+      title: string;
+      reason: string;
+      groundedIn: string;
+      payload: DraftActionPayload;
+    }
+  | {
+      id: string;
+      kind: "sprint";
+      title: string;
+      reason: string;
+      groundedIn: string;
+      payload: SprintActionPayload;
+    }
+  | {
+      id: string;
+      kind: "goal";
+      title: string;
+      reason: string;
+      groundedIn: string;
+      payload: GoalActionPayload;
+    }
+  | {
+      id: string;
+      kind: "idea";
+      title: string;
+      reason: string;
+      groundedIn: string;
+      payload: IdeaActionPayload;
+    };
+
+export type GoalStep = {
+  id: string;
+  text: string;
+  done: boolean;
+};
+
+export type Goal = {
+  id: string;
+  title: string;
+  steps: GoalStep[];
+  createdAt: string;
+  status: "active" | "done";
+};
+
+export type Idea = {
+  id: string;
+  title: string;
+  note: string;
+  createdAt: string;
+};
+
+export type CompletedSprint = {
+  id: string;
+  title: string;
+  step: string;
+  durationMinutes: number;
+  completedAt: string;
+  goalId?: string;
+  goalStepId?: string;
+};
+
+export type CompletedSprints = {
+  count: number;
+  recent: CompletedSprint[];
+};
+
+export type ShapeChecks = {
+  deepMove: boolean;
+  easyWin: boolean;
+  dropToday: boolean;
+};
+
+export type ActiveGoalContext = {
+  id: string;
+  title: string;
+  steps: GoalStep[];
+  createdAt: string;
+};
+
+export type ActiveSprint = {
+  id: string;
+  title: string;
+  step: string;
+  durationMinutes: number;
+  startedAt: string;
+  endsAt: number | null;
+  remainingSeconds: number;
+  status: "running" | "paused" | "finished";
+  goalId?: string;
+  goalStepId?: string;
+};
+
 export type PrismGate = {
   atlasThreshold: number;
   actionThreshold: number;
@@ -106,16 +230,20 @@ export type TodayShapeRecord = {
   turnCount: number;
   language: LanguageCode;
   shape: TodayShape;
+  checks: ShapeChecks;
 };
 
 export type VaultState = {
-  version: 1;
+  version: 2;
   createdAt: string;
   turns: VaultTurn[];
   atlas: AtlasVector;
   mentalLoad: number;
   readyForAction: number;
   shape: TodayShapeRecord | null;
+  goals: Goal[];
+  ideas: Idea[];
+  completedSprints: CompletedSprints;
 };
 
 export type ApiError = {
@@ -139,11 +267,27 @@ export type MirrorRequest = {
   prism?: MirrorPrismContext | null;
   memories?: MemoryEcho[];
   recentTurns?: RecentTurn[];
+  goals?: ActiveGoalContext[];
 };
 
 export type MirrorResponse = {
   reply: string;
   mode: MirrorMode;
+  action: ActionProposal | null;
+  model: string;
+};
+
+export type ActionRequest = {
+  kind: "draft";
+  language: LanguageCode;
+  thought: string;
+  action: ActionProposal;
+};
+
+export type ActionResponse = {
+  actionId: string;
+  kind: "draft";
+  draft: string;
   model: string;
 };
 

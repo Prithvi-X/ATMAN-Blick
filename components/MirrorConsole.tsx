@@ -10,37 +10,61 @@ import {
 } from "react";
 import { getLanguage } from "@/lib/languages";
 import type {
+  ActionProposal,
+  ActionResponse,
+  ActiveSprint,
   EmbedResponse,
+  Goal,
+  Idea,
   LanguageCode,
   MemoryEcho,
   MirrorMode,
   MirrorPrismContext,
   MirrorResponse,
   PrismSignal,
+  ShapeChecks,
   ShapeResponse,
   TodayShapeRecord,
   VaultState,
   VaultTurn,
 } from "@/lib/types";
 import {
+  addGoal,
+  addIdea,
   addTurn,
   clearVault,
   createEmptyVault,
   formatShapeForExport,
+  getActiveGoals,
   getTodayTurns,
+  getUnfinishedGoal,
   loadVault,
   localDateString,
+  logCompletedSprint,
   makeId,
   retrieveTopMemories,
   roundEmbedding,
   saveVault,
   toRecentTurns,
+  toggleGoalStep,
+  toggleShapeCheck,
 } from "@/lib/vault";
+import {
+  clearActiveSprint,
+  finishSprint,
+  loadActiveSprint,
+  pauseSprint,
+  resumeSprint,
+  startSprint,
+} from "@/lib/sprint";
+import { ActionCard } from "./ActionCard";
 import { AtlasPanel } from "./AtlasPanel";
 import { BinduMark } from "./BinduMark";
+import { FocusSprint } from "./FocusSprint";
 import { LanguageSelect } from "./LanguageSelect";
 import { TodaysShape } from "./TodaysShape";
 import { VaultControls } from "./VaultControls";
+import { WorkspaceDrawer } from "./WorkspaceDrawer";
 
 type Phase = "idle" | "sensing" | "reflecting" | "success" | "error";
 type ShapeStatus = "idle" | "loading" | "success" | "error";
@@ -120,6 +144,13 @@ export function MirrorConsole() {
   const [copiedShape, setCopiedShape] = useState(false);
   const [elapsed, setElapsed] = useState<number | null>(null);
   const [today, setToday] = useState(() => localDateString());
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [action, setAction] = useState<ActionProposal | null>(null);
+  const [actionStatus, setActionStatus] = useState<"idle" | "loading" | "done" | "error">("idle");
+  const [actionDraft, setActionDraft] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [copiedDraft, setCopiedDraft] = useState(false);
+  const [activeSprint, setActiveSprint] = useState<ActiveSprint | null>(null);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -137,11 +168,20 @@ export function MirrorConsole() {
     todayTurns.length > 0 && !isBusy && shapeStatus !== "loading";
   const showAtlas = vault.turns.length > 0;
   const showShape = vault.turns.length > 0 || shape !== null;
+  const activeGoals = useMemo(() => getActiveGoals(vault, 3), [vault]);
+  const unfinishedGoal = useMemo(() => getUnfinishedGoal(vault), [vault]);
+  const workspaceCount = activeGoals.length + vault.ideas.length;
+  const shapeChecks: ShapeChecks = shape?.checks ?? {
+    deepMove: false,
+    easyWin: false,
+    dropToday: false,
+  };
 
   useEffect(() => {
     setVault(loadVault());
     setVaultReady(true);
     setToday(localDateString());
+    setActiveSprint(loadActiveSprint());
 
     const timer = window.setInterval(() => setToday(localDateString()), 60_000);
     return () => window.clearInterval(timer);
@@ -158,6 +198,20 @@ export function MirrorConsole() {
     const timer = window.setTimeout(() => setCopiedShape(false), 1800);
     return () => window.clearTimeout(timer);
   }, [copiedShape]);
+
+  useEffect(() => {
+    if (!copiedDraft) return;
+    const timer = window.setTimeout(() => setCopiedDraft(false), 1800);
+    return () => window.clearTimeout(timer);
+  }, [copiedDraft]);
+
+  function resetActionState() {
+    setAction(null);
+    setActionStatus("idle");
+    setActionDraft("");
+    setActionError("");
+    setCopiedDraft(false);
+  }
 
   async function handleSubmit(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
@@ -180,6 +234,7 @@ export function MirrorConsole() {
     setMemories([]);
     setElapsed(null);
     setCopiedReply(false);
+    resetActionState();
 
     const startedAt = performance.now();
     const recentTurns = toRecentTurns(vault.turns, 4);
@@ -207,6 +262,7 @@ export function MirrorConsole() {
         prism: nextPrism ? toMirrorPrism(nextPrism) : null,
         memories: nextMemories,
         recentTurns: recentTurns.slice(-3),
+        goals: activeGoals,
       });
 
       const turn: VaultTurn = {
@@ -230,6 +286,10 @@ export function MirrorConsole() {
       setMode(mirror.mode);
       setPrism(nextPrism);
       setMemories(nextMemories);
+      setAction(mirror.action ?? null);
+      setActionStatus("idle");
+      setActionDraft("");
+      setActionError("");
       setElapsed(Math.max(0.1, (performance.now() - startedAt) / 1000));
       setPhase("success");
     } catch (caught) {
@@ -276,6 +336,7 @@ export function MirrorConsole() {
         turnCount: todayTurns.length,
         language: response.language,
         shape: response.shape,
+        checks: { deepMove: false, easyWin: false, dropToday: false },
       };
 
       const nextVault = { ...vault, shape: record };
@@ -330,6 +391,179 @@ export function MirrorConsole() {
     URL.revokeObjectURL(url);
   }
 
+  async function handleApproveAction(durationMinutes?: number) {
+    if (!action) return;
+
+    if (action.kind === "draft") {
+      setActionStatus("loading");
+      setActionError("");
+
+      try {
+        const response = await postJson<ActionResponse>("/api/action", {
+          kind: "draft",
+          language,
+          thought: vault.turns[vault.turns.length - 1]?.thought ?? thought.trim(),
+          action,
+        });
+        setActionDraft(response.draft);
+        setActionStatus("done");
+      } catch (caught) {
+        setActionError(
+          caught instanceof Error
+            ? caught.message
+            : "The draft couldn't be generated. Try again.",
+        );
+        setActionStatus("error");
+      }
+      return;
+    }
+
+    if (action.kind === "sprint") {
+      if (activeSprint) {
+        setActionError("Finish or stop the current sprint first.");
+        setActionStatus("error");
+        return;
+      }
+
+      const sprint = startSprint({
+        title: action.title,
+        step: action.payload.step,
+        durationMinutes: durationMinutes ?? action.payload.durationMinutes,
+      });
+      setActiveSprint(sprint);
+      resetActionState();
+      return;
+    }
+
+    if (action.kind === "goal") {
+      const goal: Goal = {
+        id: makeId(),
+        title: action.payload.goalTitle,
+        steps: action.payload.steps.map((text) => ({
+          id: makeId(),
+          text,
+          done: false,
+        })),
+        createdAt: new Date().toISOString(),
+        status: "active",
+      };
+      const nextVault = addGoal(vault, goal);
+      setVault(nextVault);
+      if (!saveVault(nextVault)) {
+        setVaultWarning("Local vault unavailable — this session won't persist.");
+      }
+      setActionStatus("done");
+      return;
+    }
+
+    const idea: Idea = {
+      id: makeId(),
+      title: action.payload.ideaTitle,
+      note: action.payload.note,
+      createdAt: new Date().toISOString(),
+    };
+    const nextVault = addIdea(vault, idea);
+    setVault(nextVault);
+    if (!saveVault(nextVault)) {
+      setVaultWarning("Local vault unavailable — this session won't persist.");
+    }
+    setActionStatus("done");
+  }
+
+  function handleDismissAction() {
+    resetActionState();
+  }
+
+  async function handleCopyDraft() {
+    if (!actionDraft) return;
+    try {
+      await navigator.clipboard.writeText(actionDraft);
+      setCopiedDraft(true);
+    } catch {
+      setCopiedDraft(false);
+    }
+  }
+
+  function handleToggleGoalStep(goalId: string, stepId: string) {
+    const nextVault = toggleGoalStep(vault, goalId, stepId);
+    setVault(nextVault);
+    if (!saveVault(nextVault)) {
+      setVaultWarning("Local vault unavailable — this session won't persist.");
+    }
+  }
+
+  function handleStartSprintFromGoal(step: string, goalId: string, goalStepId: string) {
+    if (activeSprint) return;
+    const sprint = startSprint({
+      title: `Focus sprint: ${step}`,
+      step,
+      durationMinutes: 15,
+      goalId,
+      goalStepId,
+    });
+    setActiveSprint(sprint);
+    setDrawerOpen(false);
+  }
+
+  function handleStartSprintFromShape(step: string) {
+    if (activeSprint) return;
+    const sprint = startSprint({
+      title: `Focus sprint: ${step}`,
+      step,
+      durationMinutes: 15,
+    });
+    setActiveSprint(sprint);
+  }
+
+  function handlePauseSprint() {
+    if (!activeSprint) return;
+    setActiveSprint(pauseSprint(activeSprint));
+  }
+
+  function handleResumeSprint() {
+    if (!activeSprint) return;
+    setActiveSprint(resumeSprint(activeSprint));
+  }
+
+  function handleSprintTimeUp() {
+    if (!activeSprint) return;
+    setActiveSprint(finishSprint(activeSprint));
+  }
+
+  function handleCompleteSprint() {
+    if (!activeSprint) return;
+
+    const nextVault = logCompletedSprint(vault, {
+      id: makeId(),
+      title: activeSprint.title,
+      step: activeSprint.step,
+      durationMinutes: activeSprint.durationMinutes,
+      completedAt: new Date().toISOString(),
+      ...(activeSprint.goalId ? { goalId: activeSprint.goalId } : {}),
+      ...(activeSprint.goalStepId ? { goalStepId: activeSprint.goalStepId } : {}),
+    });
+
+    setVault(nextVault);
+    if (!saveVault(nextVault)) {
+      setVaultWarning("Local vault unavailable — this session won't persist.");
+    }
+    clearActiveSprint();
+    setActiveSprint(null);
+  }
+
+  function handleStopSprint() {
+    clearActiveSprint();
+    setActiveSprint(null);
+  }
+
+  function handleToggleShapeCheck(key: keyof ShapeChecks) {
+    const nextVault = toggleShapeCheck(vault, key);
+    setVault(nextVault);
+    if (!saveVault(nextVault)) {
+      setVaultWarning("Local vault unavailable — this session won't persist.");
+    }
+  }
+
   function handleClearVault() {
     if (isBusy || shapeStatus === "loading") return;
     if (!window.confirm("Clear all locally saved moments, your Atlas, and Today's Shape?")) {
@@ -337,6 +571,7 @@ export function MirrorConsole() {
     }
 
     clearVault();
+    clearActiveSprint();
     setVault(createEmptyVault());
     setReply("");
     setMode(null);
@@ -348,6 +583,9 @@ export function MirrorConsole() {
     setShapeStatus("idle");
     setShapeError("");
     setVaultWarning("");
+    setActiveSprint(null);
+    setDrawerOpen(false);
+    resetActionState();
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -366,6 +604,7 @@ export function MirrorConsole() {
     setMode(null);
     setMemories([]);
     setElapsed(null);
+    resetActionState();
     requestAnimationFrame(() => {
       textareaRef.current?.focus();
       textareaRef.current?.setSelectionRange(example.length, example.length);
@@ -381,6 +620,7 @@ export function MirrorConsole() {
     setMode(null);
     setMemories([]);
     setElapsed(null);
+    resetActionState();
     textareaRef.current?.focus();
   }
 
@@ -399,6 +639,15 @@ export function MirrorConsole() {
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <LanguageSelect value={language} onChange={setLanguage} disabled={isBusy} />
+          <button
+            type="button"
+            onClick={() => setDrawerOpen(true)}
+            aria-expanded={drawerOpen}
+            aria-controls="workspace-drawer"
+            className="quiet-link"
+          >
+            Goals &amp; Ideas{workspaceCount > 0 ? ` · ${workspaceCount}` : ""}
+          </button>
           <VaultControls
             count={vaultReady ? vault.turns.length : 0}
             onClear={handleClearVault}
@@ -415,6 +664,19 @@ export function MirrorConsole() {
       </div>
 
       <form onSubmit={handleSubmit} className="mt-8">
+        {unfinishedGoal && (
+          <div className="mb-5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <span className="mono-label">Continue</span>
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              className="quiet-link normal-case tracking-[0.02em]"
+            >
+              {unfinishedGoal.goal.title} — next: {unfinishedGoal.nextStep.text}
+            </button>
+          </div>
+        )}
+
         <label
           htmlFor="brain-dump"
           className="mono-label"
@@ -557,6 +819,34 @@ export function MirrorConsole() {
         </section>
       )}
 
+      {phase === "success" && action && (
+        <section aria-label="Next move" className="mt-6">
+          <ActionCard
+            action={action}
+            status={actionStatus}
+            draft={actionDraft}
+            error={actionError}
+            copied={copiedDraft}
+            onApprove={handleApproveAction}
+            onDismiss={handleDismissAction}
+            onCopyDraft={handleCopyDraft}
+          />
+        </section>
+      )}
+
+      {activeSprint && (
+        <section aria-label="Focus Sprint" className="mt-6">
+          <FocusSprint
+            sprint={activeSprint}
+            onPause={handlePauseSprint}
+            onResume={handleResumeSprint}
+            onComplete={handleCompleteSprint}
+            onStop={handleStopSprint}
+            onTimeUp={handleSprintTimeUp}
+          />
+        </section>
+      )}
+
       {showAtlas && (
         <section className="mt-10 border-t border-hairline pt-8">
           <p className="mono-label">6-Layer Brain Atlas</p>
@@ -582,12 +872,25 @@ export function MirrorConsole() {
             status={shapeStatus}
             error={shapeError}
             copied={copiedShape}
+            checks={shapeChecks}
+            onToggleCheck={handleToggleShapeCheck}
+            onStartSprint={handleStartSprintFromShape}
+            sprintActive={activeSprint !== null}
             onGenerate={handleGenerateShape}
             onCopy={handleCopyShape}
             onDownload={handleDownloadShape}
           />
         </section>
       )}
+
+      <WorkspaceDrawer
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        vault={vault}
+        onToggleGoalStep={handleToggleGoalStep}
+        onStartSprint={handleStartSprintFromGoal}
+        sprintActive={activeSprint !== null}
+      />
     </section>
   );
 }

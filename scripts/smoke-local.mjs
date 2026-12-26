@@ -74,6 +74,7 @@ async function main() {
     },
     memories: [],
     recentTurns: [],
+    goals: [],
   });
   console.log("mirror", mirror.status, mirror.data?.mode, mirror.data?.reply?.slice(0, 80));
   assert(mirror.status === 200, `Mirror failed: ${mirror.status} ${JSON.stringify(mirror.data)}`);
@@ -85,6 +86,93 @@ async function main() {
     mirror.data.mode === (prism.data.needsClarification ? "clarify" : "mirror"),
     "Mirror mode does not match the Prism gate",
   );
+
+  if (mirror.data.action) {
+    const action = mirror.data.action;
+    assert(
+      typeof action.id === "string" &&
+        typeof action.title === "string" &&
+        typeof action.reason === "string",
+      "Action proposal is malformed",
+    );
+    if (action.kind === "sprint") {
+      assert(
+        Array.isArray(action.payload.options) &&
+          action.payload.options.join(",") === "5,15,25",
+        "Sprint options must be 5,15,25",
+      );
+    }
+    if (action.kind === "goal") {
+      assert(
+        Array.isArray(action.payload.steps) && action.payload.steps.length === 3,
+        "Goal action must have exactly 3 steps",
+      );
+    }
+  }
+
+  const clarifyMirror = await post("/api/mirror", {
+    thought,
+    language: "hinglish",
+    prism: {
+      atlasLayer: prism.data.atlasLayer,
+      atlasTopProbability: prism.data.atlasTopProbability,
+      mentalLoad: prism.data.mentalLoad,
+      mentalLoadTopProbability: prism.data.mentalLoadTopProbability,
+      readyForAction: prism.data.readyForAction,
+      readyForActionProbability: prism.data.readyForActionProbability,
+      readyForActionTopProbability: prism.data.readyForActionTopProbability,
+      needsClarification: true,
+    },
+    memories: [],
+    recentTurns: [],
+    goals: [],
+  });
+  assert(
+    clarifyMirror.status === 200 && clarifyMirror.data.action === null,
+    "Clarify mode must not propose an action",
+  );
+
+  const draftAction = {
+    id: "act_smoke_draft",
+    kind: "draft",
+    title: "Draft the follow-up message to Rohan in Hinglish?",
+    reason: "You said you still haven't replied to Rohan.",
+    groundedIn: "I still haven't replied to Rohan",
+    payload: {
+      recipient: "Rohan",
+      channel: "message",
+      intent: "Follow up on the project update and ask for two more days",
+      tone: "warm, direct, Hinglish",
+      language: "hinglish",
+    },
+  };
+  const action = await post("/api/action", {
+    kind: "draft",
+    language: "hinglish",
+    thought: "I still haven't replied to Rohan about the project update.",
+    action: draftAction,
+  });
+  console.log("action", action.status, action.data?.draft?.slice(0, 60));
+  assert(action.status === 200, `Action failed: ${action.status} ${JSON.stringify(action.data)}`);
+  assert(
+    typeof action.data.draft === "string" && action.data.draft.length > 0,
+    "Draft missing",
+  );
+
+  const badAction = await post("/api/action", {
+    kind: "sprint",
+    language: "hinglish",
+    thought,
+    action: {
+      id: "act_smoke_sprint",
+      kind: "sprint",
+      title: "Start a 5-min sprint?",
+      reason: "Test",
+      groundedIn: thought,
+      payload: { step: "Open the deck", durationMinutes: 5, options: [5, 15, 25] },
+    },
+  });
+  assert(badAction.status === 400, "Non-draft action should be rejected");
 
   const shape = await post("/api/shape", {
     date: new Date().toLocaleDateString("en-CA"),
