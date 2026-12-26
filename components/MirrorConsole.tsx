@@ -48,11 +48,11 @@ type ShapeStatus = "idle" | "loading" | "success" | "error";
 const MAX_CHARS = 4000;
 
 const STATUS_META: Record<Phase, { label: string; dot: string }> = {
-  idle: { label: "Awaiting input", dot: "status-dot" },
-  sensing: { label: "Sensing", dot: "status-dot status-dot--live" },
-  reflecting: { label: "Reflecting", dot: "status-dot status-dot--live" },
-  success: { label: "Reflected", dot: "status-dot status-dot--done" },
-  error: { label: "Interrupted", dot: "status-dot status-dot--error" },
+  idle: { label: "Awaiting input", dot: "bg-ink-muted/60" },
+  sensing: { label: "Sensing", dot: "bg-accent animate-pulse" },
+  reflecting: { label: "Reflecting", dot: "bg-accent animate-pulse" },
+  success: { label: "Reflected", dot: "bg-accent" },
+  error: { label: "Interrupted", dot: "bg-ink-muted" },
 };
 
 async function postJson<T>(url: string, body: unknown): Promise<T> {
@@ -122,7 +122,6 @@ export function MirrorConsole() {
   const [today, setToday] = useState(() => localDateString());
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const responseRef = useRef<HTMLDivElement>(null);
 
   const languageOption = getLanguage(language);
   const charCount = thought.length;
@@ -136,6 +135,8 @@ export function MirrorConsole() {
   const shapeStale = !!shape && shape.turnCount !== todayTurns.length;
   const canGenerateShape =
     todayTurns.length > 0 && !isBusy && shapeStatus !== "loading";
+  const showAtlas = vault.turns.length > 0;
+  const showShape = vault.turns.length > 0 || shape !== null;
 
   useEffect(() => {
     setVault(loadVault());
@@ -157,12 +158,6 @@ export function MirrorConsole() {
     const timer = window.setTimeout(() => setCopiedShape(false), 1800);
     return () => window.clearTimeout(timer);
   }, [copiedShape]);
-
-  useEffect(() => {
-    if (phase !== "success" && phase !== "error") return;
-    if (!window.matchMedia("(max-width: 1023px)").matches) return;
-    responseRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }, [phase]);
 
   async function handleSubmit(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
@@ -392,197 +387,59 @@ export function MirrorConsole() {
   return (
     <section
       aria-label="ATMAN daily cognitive companion"
-      className="relative z-10 mx-auto w-full max-w-[1440px] px-6 pb-10 md:px-10 lg:px-14"
+      className="mx-auto w-full max-w-2xl px-6 pb-12"
     >
-      <div className="console-shell overflow-hidden rounded-[3px] border border-line">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line px-5 py-3.5 md:px-7">
-          <div className="flex items-center gap-3 font-mono text-[10px] uppercase tracking-[0.22em]">
-            <span className="text-paper">Mirror console</span>
-            <span className="h-3 w-px bg-paper/15" />
-            <span className="text-muted">Local session</span>
-          </div>
-          <div className="flex flex-wrap items-center gap-3 font-mono text-[10px] uppercase tracking-[0.18em] text-faint sm:gap-4">
-            <VaultControls
-              count={vaultReady ? vault.turns.length : 0}
-              onClear={handleClearVault}
-              disabled={isBusy || shapeStatus === "loading"}
-            />
-            <span className="hidden h-3 w-px bg-paper/10 sm:inline" />
-            <span className="flex items-center gap-2 text-muted" aria-live="polite">
-              <span className={statusMeta.dot} />
-              {statusMeta.label}
-            </span>
-          </div>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b border-hairline pb-4">
+        <div className="flex items-center gap-3">
+          <BinduMark className="h-5 w-5 text-accent" />
+          <span className="font-mono text-[11px] uppercase tracking-[0.28em] text-ink">
+            ATMAN
+          </span>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-[1.05fr_0.95fr]">
-          <form
-            onSubmit={handleSubmit}
-            className="flex min-h-[430px] flex-col border-b border-line lg:border-b-0 lg:border-r"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-5 md:px-7 md:pt-6">
-              <label
-                htmlFor="brain-dump"
-                className="font-mono text-[10px] uppercase tracking-[0.24em] text-saffron"
-              >
-                01 / Brain dump
-              </label>
-              <div className="flex items-center gap-3">
-                <span className="hidden font-mono text-[10px] uppercase tracking-[0.18em] text-faint xl:inline">
-                  Unfiltered is fine
-                </span>
-                <LanguageSelect
-                  value={language}
-                  onChange={setLanguage}
-                  disabled={isBusy}
-                />
-              </div>
-            </div>
-
-            <textarea
-              ref={textareaRef}
-              id="brain-dump"
-              name="thought"
-              rows={6}
-              value={thought}
-              onChange={(event) => setThought(event.target.value)}
-              onKeyDown={handleKeyDown}
-              maxLength={MAX_CHARS}
-              placeholder={languageOption.placeholder}
-              aria-describedby="brain-dump-hint"
-              className="min-h-[230px] w-full flex-1 resize-none bg-transparent px-5 py-5 font-sans text-[17px] leading-[1.75] text-paper outline-none placeholder:text-faint md:px-7 md:py-6 md:text-[18px]"
-            />
-            <p id="brain-dump-hint" className="sr-only">
-              Press Control or Command and Enter to send your thought to the mirror.
-            </p>
-
-            <div className="flex flex-col gap-4 border-t border-line px-5 py-4 sm:flex-row sm:items-center sm:justify-between md:px-7">
-              <div className="flex items-center gap-3 font-mono text-[10px] uppercase tracking-[0.18em] text-faint">
-                <span>
-                  {wordCount} {wordCount === 1 ? "word" : "words"}
-                </span>
-                <span className="h-3 w-px bg-paper/10" />
-                <span>
-                  {charCount}/{MAX_CHARS}
-                </span>
-                {thought.length > 0 && (
-                  <>
-                    <span className="h-3 w-px bg-paper/10" />
-                    <button
-                      type="button"
-                      onClick={handleClear}
-                      disabled={isBusy}
-                      className="uppercase tracking-[0.18em] text-muted transition hover:text-paper disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                      Clear
-                    </button>
-                  </>
-                )}
-              </div>
-
-              <button
-                type="submit"
-                disabled={!canSubmit}
-                className={`group inline-flex w-full items-center justify-center gap-2.5 rounded-[2px] px-5 py-3 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] transition sm:w-auto ${
-                  canSubmit || isBusy
-                    ? "bg-saffron text-[#140e08] hover:bg-[#f3b273]"
-                    : "cursor-not-allowed bg-paper/[0.06] text-paper/30"
-                }`}
-              >
-                {isBusy ? (
-                  <>
-                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-[#140e08]/25 border-t-[#140e08]" />
-                    {phase === "sensing" ? "Sensing" : "Reflecting"}
-                  </>
-                ) : (
-                  <>
-                    Hold it up to the mirror
-                    <svg
-                      viewBox="0 0 16 16"
-                      fill="none"
-                      aria-hidden="true"
-                      className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5"
-                    >
-                      <path
-                        d="M2.5 8h10M8.5 4l4 4-4 4"
-                        stroke="currentColor"
-                        strokeWidth="1.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
-                  </>
-                )}
-              </button>
-            </div>
-          </form>
-
-          <div
-            ref={responseRef}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <LanguageSelect value={language} onChange={setLanguage} disabled={isBusy} />
+          <VaultControls
+            count={vaultReady ? vault.turns.length : 0}
+            onClear={handleClearVault}
+            disabled={isBusy || shapeStatus === "loading"}
+          />
+          <span
+            className="hidden items-center gap-2 font-mono text-[11px] uppercase tracking-[0.12em] text-ink-muted sm:flex"
             aria-live="polite"
-            aria-busy={isBusy}
-            className="mirror-surface relative flex min-h-[430px] flex-col overflow-hidden"
           >
-            <BinduMark className="pointer-events-none absolute -bottom-24 -right-24 h-72 w-72 text-paper/[0.035]" />
-
-            <div className="relative z-10 flex items-center justify-between gap-4 px-5 pt-5 md:px-7 md:pt-6">
-              <span className="font-mono text-[10px] uppercase tracking-[0.24em] text-saffron">
-                02 / The mirror
-              </span>
-              <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-faint">
-                {phase === "success" && mode === "clarify"
-                  ? "Clarifying question"
-                  : "One grounded question"}
-              </span>
-            </div>
-
-            <div className="relative z-10 flex flex-1 flex-col justify-center px-5 py-8 md:px-7 md:py-10">
-              {phase === "idle" && <IdleState />}
-              {phase === "sensing" && (
-                <LoadingState
-                  title="Sensing the layer…"
-                  body="Prism is reading mental load and readiness. EmbeddingGemma is checking for echoes."
-                />
-              )}
-              {phase === "reflecting" && (
-                <LoadingState
-                  title="Finding the question…"
-                  body="Reading between the lines — and looking for the pattern you didn't name."
-                />
-              )}
-              {phase === "success" && (
-                <ReplyState reply={reply} mode={mode ?? "mirror"} memories={memories} />
-              )}
-              {phase === "error" && <ErrorState message={error} />}
-            </div>
-
-            <div className="relative z-10 flex items-center justify-between gap-3 border-t border-line px-5 py-4 md:px-7">
-              <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-faint">
-                {phase === "success" && elapsed !== null
-                  ? `Reflected in ${elapsed.toFixed(1)}s`
-                  : "sarvam-105b-conversations"}
-              </span>
-              {phase === "success" && reply && (
-                <button
-                  type="button"
-                  onClick={handleCopyReply}
-                  aria-label="Copy mirror reply"
-                  className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.18em] text-muted transition hover:text-paper"
-                >
-                  {copiedReply ? <CheckIcon /> : <CopyIcon />}
-                  {copiedReply ? "Copied" : "Copy"}
-                </button>
-              )}
-            </div>
-          </div>
+            <span className={`h-1.5 w-1.5 rounded-full ${statusMeta.dot}`} />
+            {statusMeta.label}
+          </span>
         </div>
       </div>
 
-      <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-4">
-        <span className="shrink-0 pt-1.5 font-mono text-[10px] uppercase tracking-[0.2em] text-faint">
-          Try a thought · {languageOption.englishName}
-        </span>
-        <div className="flex flex-wrap gap-2">
+      <form onSubmit={handleSubmit} className="mt-8">
+        <label
+          htmlFor="brain-dump"
+          className="mono-label"
+        >
+          Brain dump
+        </label>
+
+        <textarea
+          ref={textareaRef}
+          id="brain-dump"
+          name="thought"
+          rows={6}
+          value={thought}
+          onChange={(event) => setThought(event.target.value)}
+          onKeyDown={handleKeyDown}
+          maxLength={MAX_CHARS}
+          placeholder={languageOption.placeholder}
+          aria-describedby="brain-dump-hint"
+          className="mt-4 min-h-[220px] w-full resize-none bg-transparent font-sans text-[17px] leading-[1.7] text-ink outline-none placeholder:text-ink-muted/60 md:text-[18px]"
+        />
+        <p id="brain-dump-hint" className="sr-only">
+          Press Control or Command and Enter to send your thought to the mirror.
+        </p>
+
+        <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
           {languageOption.starters.map((starter) => (
             <button
               key={starter}
@@ -590,35 +447,133 @@ export function MirrorConsole() {
               onClick={() => handleExample(starter)}
               disabled={isBusy}
               title={starter}
-              className="inline-flex max-w-full items-center gap-2 rounded-full border border-line bg-paper/[0.025] px-3.5 py-1.5 text-left text-[12px] leading-snug text-muted transition hover:border-saffron/40 hover:bg-saffron/[0.06] hover:text-paper disabled:cursor-not-allowed disabled:opacity-40"
+              className="quiet-link max-w-full truncate text-left disabled:cursor-not-allowed disabled:opacity-40"
             >
-              <span className="h-1 w-1 shrink-0 rounded-full bg-saffron/70" />
-              <span>{starter}</span>
+              {starter}
             </button>
           ))}
         </div>
-      </div>
+
+        <div className="mt-7 flex flex-col gap-4 border-t border-hairline pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.12em] text-ink-muted">
+            <span>
+              {wordCount} {wordCount === 1 ? "word" : "words"}
+            </span>
+            <span className="h-3 w-px bg-hairline" />
+            <span>
+              {charCount}/{MAX_CHARS}
+            </span>
+            {thought.length > 0 && (
+              <>
+                <span className="h-3 w-px bg-hairline" />
+                <button
+                  type="button"
+                  onClick={handleClear}
+                  disabled={isBusy}
+                  className="underline decoration-hairline underline-offset-4 transition hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Clear
+                </button>
+              </>
+            )}
+          </div>
+
+          <div className="flex items-center gap-3">
+            <span
+              title="Voice dump — coming next"
+              aria-label="Voice dump — coming next"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-hairline text-ink-muted"
+            >
+              <MicIcon />
+            </span>
+            <button
+              type="submit"
+              disabled={!canSubmit}
+              className={`group inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 font-mono text-[11px] uppercase tracking-[0.14em] transition ${
+                canSubmit || isBusy
+                  ? "bg-accent text-canvas hover:bg-accent/90"
+                  : "cursor-not-allowed bg-ink/5 text-ink-muted"
+              }`}
+            >
+              {isBusy ? (
+                <>
+                  <span className="h-3 w-3 animate-spin rounded-full border border-canvas/30 border-t-canvas" />
+                  {phase === "sensing" ? "Sensing" : "Reflecting"}
+                </>
+              ) : (
+                <>
+                  Hold it up to the mirror
+                  <svg
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    aria-hidden="true"
+                    className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5"
+                  >
+                    <path
+                      d="M2.5 8h10M8.5 4l4 4-4 4"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      </form>
 
       {vaultWarning && (
-        <p
-          role="status"
-          className="mt-3 font-mono text-[10px] uppercase tracking-[0.16em] text-[#d98b7a]"
-        >
+        <p role="status" className="mt-4 text-xs leading-relaxed text-ink-muted">
           {vaultWarning}
         </p>
       )}
 
-      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-5">
-          <AtlasPanel
-            atlas={vault.atlas}
-            mentalLoad={vault.mentalLoad}
-            readyForAction={vault.readyForAction}
-            prism={prism}
-            turnCount={vault.turns.length}
-          />
-        </div>
-        <div className="lg:col-span-7">
+      {phase !== "idle" && (
+        <section aria-label="Mirror reply" className="mt-10 border-t border-hairline pt-8">
+          {phase === "sensing" && <LoadingState label="Sensing…" />}
+          {phase === "reflecting" && <LoadingState label="Reflecting…" />}
+          {phase === "success" && (
+            <>
+              <ReplyState reply={reply} mode={mode ?? "mirror"} memories={memories} />
+              <div className="mt-6 flex items-center justify-between gap-4">
+                <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted">
+                  {elapsed !== null ? `Reflected in ${elapsed.toFixed(1)}s` : ""}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleCopyReply}
+                  aria-label="Copy mirror reply"
+                  className="quiet-link inline-flex items-center gap-2"
+                >
+                  {copiedReply ? <CheckIcon /> : <CopyIcon />}
+                  {copiedReply ? "Copied" : "Copy"}
+                </button>
+              </div>
+            </>
+          )}
+          {phase === "error" && <ErrorState message={error} />}
+        </section>
+      )}
+
+      {showAtlas && (
+        <section className="mt-10 border-t border-hairline pt-8">
+          <p className="mono-label">6-Layer Brain Atlas</p>
+          <div className="mt-5">
+            <AtlasPanel
+              atlas={vault.atlas}
+              mentalLoad={vault.mentalLoad}
+              readyForAction={vault.readyForAction}
+              prism={prism}
+              turnCount={vault.turns.length}
+            />
+          </div>
+        </section>
+      )}
+
+      {showShape && (
+        <section className="mt-10 border-t border-hairline pt-8">
           <TodaysShape
             date={formatDateLabel(today)}
             shape={shape}
@@ -631,49 +586,23 @@ export function MirrorConsole() {
             onCopy={handleCopyShape}
             onDownload={handleDownloadShape}
           />
-        </div>
-      </div>
+        </section>
+      )}
     </section>
   );
 }
 
-function IdleState() {
-  return (
-    <div className="animate-fade-up">
-      <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-full border border-line bg-paper/[0.02]">
-        <BinduMark className="h-7 w-7 text-saffron/80" />
-      </div>
-      <p className="font-display text-[clamp(2rem,3.2vw,2.9rem)] leading-[1.02] tracking-[-0.02em] text-paper/35">
-        The mirror is
-        <br />
-        <em className="italic text-saffron/55">listening.</em>
-      </p>
-      <p className="mt-5 max-w-sm text-sm leading-relaxed text-muted">
-        Write it messy. Write it in your own language. ATMAN senses the layer, remembers the
-        pattern, and hands back one grounded question.
-      </p>
-    </div>
-  );
-}
-
-function LoadingState({ title, body }: { title: string; body: string }) {
+function LoadingState({ label }: { label: string }) {
   return (
     <div role="status" className="animate-fade-up">
-      <div className="relative mb-7 h-16 w-16">
-        <span className="absolute inset-0 rounded-full border border-saffron/20" />
-        <span className="animate-breathe absolute inset-0 rounded-full border border-saffron/30" />
-        <span className="animate-spin-slow absolute inset-2 rounded-full border border-saffron/20 border-t-saffron/70" />
-        <span className="absolute inset-0 m-auto h-2 w-2 rounded-full bg-saffron" />
+      <div className="flex items-center gap-3">
+        <span className="h-3 w-3 animate-spin rounded-full border border-hairline border-t-accent" />
+        <p className="mono-label">{label}</p>
       </div>
-      <p className="font-display text-[clamp(1.9rem,3vw,2.6rem)] italic leading-none text-paper">
-        {title}
+      <p className="mt-4 max-w-md text-sm leading-relaxed text-ink-muted">
+        Prism is reading the layer, load, and readiness. EmbeddingGemma is checking for
+        echoes.
       </p>
-      <p className="mt-4 max-w-sm text-sm leading-relaxed text-muted">{body}</p>
-      <div className="mt-7 w-full max-w-sm space-y-3" aria-hidden="true">
-        <div className="animate-shimmer h-2 w-11/12 rounded-full bg-paper/[0.06]" />
-        <div className="animate-shimmer h-2 w-4/5 rounded-full bg-paper/[0.06]" />
-        <div className="animate-shimmer h-2 w-2/3 rounded-full bg-paper/[0.06]" />
-      </div>
     </div>
   );
 }
@@ -689,38 +618,22 @@ function ReplyState({
 }) {
   return (
     <div className="animate-fade-up">
-      <div className="mb-5 flex items-center gap-3 font-mono text-[10px] uppercase tracking-[0.22em] text-saffron">
-        <span className="h-px w-6 bg-saffron/60" />
-        {mode === "clarify" ? "Clarifying question" : "Mirror question"}
-      </div>
-      <blockquote className="relative">
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute -left-1 -top-7 font-display text-7xl leading-none text-saffron/20"
-        >
-          &ldquo;
-        </span>
-        <p className="relative font-display text-[clamp(1.75rem,2.9vw,2.65rem)] leading-[1.12] tracking-[-0.02em] text-paper">
-          {reply}
-        </p>
-      </blockquote>
+      <p className="mono-label">
+        {mode === "clarify" ? "Clarifying question" : "Mirror"}
+      </p>
+      <p className="mt-4 font-display text-[clamp(1.7rem,2.6vw,2.4rem)] leading-[1.15] tracking-[-0.02em] text-ink">
+        {reply}
+      </p>
 
       {memories.length > 0 && (
-        <p className="mt-6 flex items-start gap-2 text-xs leading-relaxed text-muted">
-          <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-saffron/70" />
+        <p className="mt-5 flex items-start gap-2 text-xs leading-relaxed text-ink-muted">
+          <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-accent" />
           <span>
             Echoing a moment from {formatMemoryDate(memories[0].createdAt)} —{" "}
             {Math.round(memories[0].similarity * 100)}% similar.
           </span>
         </p>
       )}
-
-      <p className="mt-6 flex items-center gap-3 font-mono text-[10px] uppercase tracking-[0.18em] text-faint">
-        <span className="h-px w-6 bg-saffron/50" />
-        {mode === "clarify"
-          ? "One question to locate the real thing."
-          : "Sit with it. Don't answer too fast."}
-      </p>
     </div>
   );
 }
@@ -728,14 +641,9 @@ function ReplyState({
 function ErrorState({ message }: { message: string }) {
   return (
     <div role="alert" className="animate-fade-up">
-      <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-full border border-[#d98b7a]/25 bg-[#d98b7a]/[0.06]">
-        <span className="font-display text-2xl italic text-[#d98b7a]">!</span>
-      </div>
-      <p className="font-display text-[clamp(1.9rem,3vw,2.6rem)] leading-none text-paper">
-        The mirror went quiet.
-      </p>
-      <p className="mt-4 max-w-sm text-sm leading-relaxed text-muted">{message}</p>
-      <p className="mt-6 font-mono text-[10px] uppercase tracking-[0.18em] text-faint">
+      <p className="mono-label">Mirror unavailable</p>
+      <p className="mt-3 max-w-md text-sm leading-relaxed text-ink-muted">{message}</p>
+      <p className="mt-2 text-xs leading-relaxed text-ink-muted">
         Your words are still in the box. Try again when ready.
       </p>
     </div>
@@ -758,13 +666,27 @@ function CopyIcon() {
 
 function CheckIcon() {
   return (
-    <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="h-3.5 w-3.5 text-sage">
+    <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="h-3.5 w-3.5 text-accent">
       <path
         d="M3 8.5l3.2 3.2L13 4.8"
         stroke="currentColor"
         strokeWidth="1.5"
         strokeLinecap="round"
         strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function MicIcon() {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="h-3.5 w-3.5">
+      <rect x="6" y="2" width="4" height="8" rx="2" stroke="currentColor" strokeWidth="1.2" />
+      <path
+        d="M3.5 8a4.5 4.5 0 0 0 9 0M8 12.5V14"
+        stroke="currentColor"
+        strokeWidth="1.2"
+        strokeLinecap="round"
       />
     </svg>
   );

@@ -4,10 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { ATLAS_META } from "@/lib/atlas";
 import { ATLAS_LAYERS, type AtlasVector } from "@/lib/types";
 
-const SIZE = 280;
+const SIZE = 200;
 const CENTER = SIZE / 2;
-const RADIUS = 92;
-const LABEL_RADIUS = 118;
+const RADIUS = 70;
+const LABEL_RADIUS = 88;
 
 function polarPoint(index: number, radius: number) {
   const angle = -Math.PI / 2 + (index * Math.PI * 2) / ATLAS_LAYERS.length;
@@ -27,7 +27,7 @@ function gridPoints(scale: number): string {
 function valuePoints(values: number[]): string {
   return values
     .map((value, index) => {
-      const radius = RADIUS * Math.min(1, Math.max(0.08, value * 2.2));
+      const radius = RADIUS * Math.min(1, Math.max(0.08, value * 2.1));
       const point = polarPoint(index, radius);
       return `${point.x.toFixed(1)},${point.y.toFixed(1)}`;
     })
@@ -50,7 +50,7 @@ function useAnimatedAtlas(target: AtlasVector): AtlasVector {
 
     const from = displayRef.current;
     const start = performance.now();
-    const duration = 650;
+    const duration = 560;
     let frame = 0;
 
     const tick = (now: number) => {
@@ -85,19 +85,20 @@ export function BrainAtlas({ values }: { values: AtlasVector }) {
   ).join(", ");
 
   return (
-    <div className="relative mx-auto w-full max-w-[280px]">
+    <div className="mx-auto w-full max-w-[200px]">
       <svg
         viewBox={`0 0 ${SIZE} ${SIZE}`}
         role="img"
         aria-label={`6-Layer Brain Atlas: ${label}`}
-        className="h-auto w-full overflow-visible"
+        className="h-auto w-full overflow-visible text-accent"
       >
         {[0.33, 0.66, 1].map((scale) => (
           <polygon
             key={scale}
             points={gridPoints(scale)}
             fill="none"
-            stroke="rgba(242,237,226,0.08)"
+            stroke="currentColor"
+            strokeOpacity="0.16"
             strokeWidth="1"
           />
         ))}
@@ -111,7 +112,8 @@ export function BrainAtlas({ values }: { values: AtlasVector }) {
               y1={CENTER}
               x2={point.x}
               y2={point.y}
-              stroke="rgba(242,237,226,0.07)"
+              stroke="currentColor"
+              strokeOpacity="0.12"
               strokeWidth="1"
             />
           );
@@ -119,22 +121,22 @@ export function BrainAtlas({ values }: { values: AtlasVector }) {
 
         <polygon
           points={valuePoints(ordered)}
-          fill="rgba(233,161,90,0.13)"
-          stroke="#e9a15a"
-          strokeWidth="1.5"
+          fill="rgba(214, 184, 141, 0.06)"
+          stroke="currentColor"
+          strokeWidth="1"
           strokeLinejoin="round"
         />
 
         {ordered.map((value, index) => {
-          const radius = RADIUS * Math.min(1, Math.max(0.08, value * 2.2));
+          const radius = RADIUS * Math.min(1, Math.max(0.08, value * 2.1));
           const point = polarPoint(index, radius);
           return (
             <circle
               key={ATLAS_LAYERS[index]}
               cx={point.x}
               cy={point.y}
-              r="2.4"
-              fill="#e9a15a"
+              r="2"
+              fill="currentColor"
             />
           );
         })}
@@ -153,7 +155,7 @@ export function BrainAtlas({ values }: { values: AtlasVector }) {
               textAnchor={anchor}
               dominantBaseline="middle"
               fill="currentColor"
-              className="font-mono text-[8.5px] uppercase tracking-[0.08em] text-muted"
+              className="font-mono text-[8px] uppercase tracking-[0.08em] text-ink-muted"
             >
               {ATLAS_META[layer].shortLabel}
             </text>
